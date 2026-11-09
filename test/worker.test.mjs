@@ -104,6 +104,13 @@ async function playThrough(call, run) {
   return r;
 }
 
+// Names can't be typed (Nov 8, 2026), so a test that needs a known name makes the player with a reroll, then sets the
+// name straight in the database. The browser's first call makes its player, so it's the newest row.
+async function nameAs(env, call, name) {
+  await call("/api/name", {});
+  env.DB.raw.prepare("UPDATE players SET name = ?, name_key = ? WHERE id = (SELECT max(id) FROM players)").run(name, name.toLowerCase());
+}
+
 test("today without a cookie: day info, no player made", async () => {
   const env = makeEnv();
   const call = browser(env);
@@ -178,7 +185,7 @@ test("moves are checked: illegal moves, double-sends and other days are refused"
 test("a full run: score matches the engine, leaderboard, share card, history", async () => {
   const env = makeEnv();
   const call = browser(env);
-  await call("/api/name", { name: "KURA" });
+  await nameAs(env, call, "KURA");
   const run = (await call("/api/start", {})).data.run;
   const end = await playThrough(call, run);
   assert.ok(end.status === "won" || end.status === "dead");
@@ -216,12 +223,12 @@ test("a full run: score matches the engine, leaderboard, share card, history", a
 test("leaderboard: everyone is listed (a player who never picked a name has a random one); ties go to whoever finished first", async () => {
   const env = makeEnv();
   const named = browser(env);
-  await named("/api/name", { name: "First" });
+  await nameAs(env, named, "First");
   await playThrough(named, (await named("/api/start", {})).data.run);
   const anon = browser(env);
   await playThrough(anon, (await anon("/api/start", {})).data.run);
   const second = browser(env);
-  await second("/api/name", { name: "Second" });
+  await nameAs(env, second, "Second");
   await playThrough(second, (await second("/api/start", {})).data.run);
 
   const random = env.DB.raw.prepare("SELECT name FROM players WHERE name NOT IN ('First', 'Second')").get().name;
@@ -252,16 +259,13 @@ test("names: reroll gives a different free two-word name", async () => {
   assert.equal(env.DB.raw.prepare("SELECT name_key FROM players").get().name_key, again.toLowerCase());
 });
 
-test("names: rules, reserved, unique ignoring case", async () => {
-  const env = makeEnv();
-  const a = browser(env), b = browser(env);
-  assert.equal((await a("/api/name", { name: "x" })).status, 400);
-  assert.equal((await a("/api/name", { name: "no<script>" })).status, 400);
-  assert.equal((await a("/api/name", { name: "Admin" })).status, 400);
-  assert.equal((await a("/api/name", { name: "  Pixie   Dust " })).data.name, "Pixie Dust");
-  assert.equal((await b("/api/name", { name: "pixie dust" })).status, 409);
-  assert.equal((await a("/api/name", { name: "Pixie" })).status, 200);   // renaming frees the old one
-  assert.equal((await b("/api/name", { name: "PIXIE DUST" })).status, 200);
+test("names can't be typed: a name sent to /api/name is ignored and you get a new random one", async () => {
+  const env = makeEnv(); const a = browser(env);
+  const r = await a("/api/name", { name: "Pixie Dust" });
+  assert.equal(r.status, 200);
+  assert.notEqual(r.data.name, "Pixie Dust");
+  assert.match(r.data.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  assert.equal(env.DB.raw.prepare("SELECT count(*) AS n FROM players WHERE name = 'Pixie Dust'").get().n, 0);
 });
 
 test("past days reveal their seed; future days are refused", async () => {
@@ -316,7 +320,7 @@ async function verify(rows) {
 test("ledger: deal, every move and the run end are sealed, and the chain checks out", async () => {
   const env = makeEnv();
   const a = browser(env), b = browser(env);
-  await a("/api/name", { name: "KURA" });
+  await nameAs(env, a, "KURA");
   const ra = (await a("/api/start", {})).data.run;
   const rb = (await b("/api/start", {})).data.run;
   // interleave two players' moves
@@ -366,7 +370,7 @@ test("ledger: double-sent moves are sealed once, the chain never forks", async (
 test("ledger: today's moves by others are hidden, yours and run ends are open; past days open up", async () => {
   const env = makeEnv();
   const a = browser(env), b = browser(env);
-  await a("/api/name", { name: "KURA" }); await b("/api/name", { name: "PIXIE" });
+  await nameAs(env, a, "KURA"); await nameAs(env, b, "PIXIE");
   const ra = (await a("/api/start", {})).data.run;
   await a("/api/move", { day: ra.day, n: 0, action: ra.view.legal.find((q) => q.type === "take") });
   const rb = (await b("/api/start", {})).data.run;
@@ -398,7 +402,7 @@ test("ledger: today's moves by others are hidden, yours and run ends are open; p
 test("save codes: load your player on another device; codes are hashed, limited and removable", async () => {
   const env = makeEnv();
   const home = browser(env);
-  await home("/api/name", { name: "KURA" });
+  await nameAs(env, home, "KURA");
   const run = (await home("/api/start", {})).data.run;
   await home("/api/move", { day: run.day, n: 0, action: run.view.legal.find((q) => q.type === "take") });
   const { code } = (await home("/api/codes", { action: "new" })).data;
@@ -521,7 +525,7 @@ test("logging in reuses the account's player here, or links this browser's own",
 
 test("admins can switch admin mode off (admin runs are thrown away) and back on before they play", async () => {
   const env = makeEnv(); const call = browser(env), other = browser(env);
-  await call("/api/name", { name: "KURA" });
+  await nameAs(env, call, "KURA");
   assert.equal((await other("/api/admin", { on: false })).status, 403);
   env.DB.raw.prepare("UPDATE players SET admin = 1 WHERE name_key = 'kura'").run();
   await playThrough(call, (await call("/api/start", {})).data.run);          // an admin run
@@ -542,7 +546,7 @@ test("admins can switch admin mode off (admin runs are thrown away) and back on 
 test("admins: unlimited fresh deals of today's deck; admin runs are never sealed and never ranked", async () => {
   const env = makeEnv();
   const call = browser(env), other = browser(env);
-  await call("/api/name", { name: "KURA" }); await other("/api/name", { name: "PIXIE" });
+  await nameAs(env, call, "KURA"); await nameAs(env, other, "PIXIE");
   assert.equal((await call("/api/restart", {})).status, 403);   // not an admin yet
   env.DB.raw.prepare("UPDATE players SET admin = 1 WHERE name_key = 'kura'").run();
   assert.equal((await call("/api/today")).data.admin, true);
@@ -569,7 +573,7 @@ test("admins: unlimited fresh deals of today's deck; admin runs are never sealed
 test("log out: needs a way back in first; then this browser is a guest and can log back in", async () => {
   const env = makeEnv();
   const home = browser(env);
-  await home("/api/name", { name: "KURA" });
+  await nameAs(env, home, "KURA");
   assert.equal((await home("/api/logout", {})).status, 400);         // no save code or passkey yet
   assert.equal((await home("/api/today")).data.name, "KURA");
   const { code } = (await home("/api/codes", { action: "new" })).data;
@@ -613,7 +617,7 @@ test("every finished run checkpoints the ledger up to its end in the shared regi
 
 test("a named player's run checkpoint carries their leaderboard name beside the record", async () => {
   const env = makeEnv(); const a = browser(env);
-  await a("/api/name", { name: "KURA" });
+  await nameAs(env, a, "KURA");
   const r = (await a("/api/start", {})).data.run;
   await playThrough(a, r);
   assert.equal(env.REGISTRY.checkpoints[0].name, "KURA");
@@ -622,7 +626,7 @@ test("a named player's run checkpoint carries their leaderboard name beside the 
 
 test("a finished run has a page by its ledger fingerprint: not until its day is over, then everything about it and nothing about the player", async () => {
   const env = makeEnv(); const a = browser(env), raw = env.DB.raw;
-  await a("/api/name", { name: "KURA" });
+  await nameAs(env, a, "KURA");
   const r0 = (await a("/api/start", {})).data.run;
   await playThrough(a, r0);
   const end = raw.prepare("SELECT id, record, prev_hash, hash FROM ledger WHERE kind = 'run'").get();

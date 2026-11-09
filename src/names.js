@@ -1,6 +1,6 @@
 // Random player names: two words, like the other 88x31 games. The word lists are copied from the master list,
-// dungeon-items src/name-words.js (Nov 8, 2026); change them there first. Here a name is plain text, the same as one a player types,
-// so they can change it with NAME any time. Every player gets one when they're made or next seen: nobody is nameless.
+// dungeon-items src/name-words.js (Nov 8, 2026); change them there first. Here a name is plain text; names can't be typed
+// (Nov 8, 2026), only rerolled (POST /api/name). Every player gets one when they're made or next seen: nobody is nameless.
 const ADJECTIVES = [
   "Quiet", "Sleepy", "Misty", "Golden", "Silver", "Glowing", "Lucky", "Little", "Mellow", "Sunny",
   "Drowsy", "Faint", "Distant", "Midnight", "Neon", "Pixel", "Static", "Chrome", "Analog", "Turbo",
@@ -13,7 +13,7 @@ const NOUNS = [
   "Mixtape", "Webring", "Guestbook", "Keyboard", "Boombox", "Popup", "Inbox", "Desktop", "Bookmark", "Mouse",
   "Icon", "Chip", "Signal", "Radio", "Screen", "Widget", "Cable", "Button", "Gadget", "Console",
 ];
-// names are at most 16 characters (NAME_RE in worker.js), so only the pairs that fit
+// names are at most 16 characters, so only the pairs that fit
 const PAIRS = ADJECTIVES.flatMap((a) => NOUNS.map((n) => `${a} ${n}`)).filter((s) => s.length <= 16);
 
 // Give this player a random name nobody has, if they have none (or a different one, with reroll). Returns the player

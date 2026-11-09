@@ -129,7 +129,7 @@ Records hold player ids, never names. Today's moves by other players are hidden 
 GET  /api/today                   day number, countdown, your run, your name
 POST /api/start                   start today's run (one per UTC day)
 POST /api/move  {day, n, action}  a move; n = moves made so far (stops double-sends)
-POST /api/name  {name}            pick a name
+POST /api/name                    reroll your name (names can't be typed)
 GET  /api/leaderboard?day=        top 100 (+ your rank); past days include the seed
 GET  /api/share?day=              share card text for a finished run
 GET  /api/history                 your last 30 runs

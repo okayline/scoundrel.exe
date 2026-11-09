@@ -7,7 +7,8 @@ Newest first. Times are Hawaii time (HST).
 ## v0.11.8
 **Sun Nov 8, 2026 · 10:02 PM HST**
 
-- New names: random names come from new word lists, the same ones every 88x31 game will use ("Neon Modem", "Sleepy Webring"). Names you already have stay until you reroll. Removed: the old words (Heron, Lantern, Quiet Meadow and the rest of the old lists).
+- New names: random names come from new word lists, the same ones every 88x31 game will use ("Neon Modem", "Sleepy Webring"). Names you already have stay until you reroll.
+- Names can't be typed any more: you can only reroll for a new random one. Removed: the old words (Heron, Lantern and the rest of the old lists), and typing your own name.
 
 ## v0.11.7
 **Sat Oct 31, 2026 · 10:35 PM HST**

@@ -8,7 +8,7 @@
 //   GET  /api/today                 today's day number, countdown, your run (or not started), your name
 //   POST /api/start                 start today's ranked run (one per UTC day)
 //   POST /api/move  {day, n, action}   make a move; n = how many moves you've made (stops double-sends)
-//   POST /api/name  {name}          pick a name (needed to show on the leaderboard)
+//   POST /api/name                  reroll your name: two new random words (names can't be typed)
 //   GET  /api/leaderboard?day=      a day's top 100; past days also reveal their seed
 //   GET  /api/run?hash=             one finished run's page, found by its ledger fingerprint; only once its day is over
 //   GET  /api/share?day=            your share card text for a finished run
@@ -29,8 +29,6 @@ import { giveName } from "./names.js";
 
 const COOKIE = "sx";
 const COOKIE_MAX_AGE = 400 * 86400;   // the longest browsers allow
-const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.\- ]{0,14}[A-Za-z0-9_.\-]$/;
-const RESERVED = new Set(["admin", "webmaster", "scoundrel", "scoundrel.exe", "anonymous", "nobody", "system"]);
 
 export default {
   async fetch(req, env) {
@@ -289,25 +287,12 @@ async function checkpoint(env, runId) {
   } catch (e) { console.error(e); }
 }
 
+// A new random name (src/names.js). Names can't be typed (Nov 8, 2026): anything in the request is ignored.
 async function setName(req, env) {
   const { player, cookie } = await needPlayer(req, env);
-  const b = await body(req);
-  if (b.reroll) {
-    const p = await giveName(env, player, { reroll: true });
-    if (p.name === player.name) throw new Oops("Couldn't find a free name. Try again.");
-    return json({ name: p.name }, 200, cookie ? { "set-cookie": cookie } : {});
-  }
-  const name = String(b.name || "").trim().replace(/\s+/g, " ");
-  if (!NAME_RE.test(name)) throw new Oops("Names are 2 to 16 letters, numbers, spaces, - _ or .");
-  const key = name.toLowerCase();
-  if (RESERVED.has(key)) throw new Oops("That name is taken.");
-  try {
-    await env.DB.prepare("UPDATE players SET name = ?, name_key = ? WHERE id = ?").bind(name, key, player.id).run();
-  } catch (e) {
-    if (String(e.message).includes("UNIQUE")) throw new Oops("That name is taken.", 409);
-    throw e;
-  }
-  return json({ name }, 200, cookie ? { "set-cookie": cookie } : {});
+  const p = await giveName(env, player, { reroll: true });
+  if (p.name === player.name) throw new Oops("Couldn't find a free name. Try again.");
+  return json({ name: p.name }, 200, cookie ? { "set-cookie": cookie } : {});
 }
 
 async function leaderboard(req, env, url) {
