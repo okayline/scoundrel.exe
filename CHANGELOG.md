@@ -4,6 +4,11 @@ Newest first. Times are Hawaii time (HST).
 
 ---
 
+## v0.11.9
+**Fri Nov 27, 2026 · 1:19 AM HST**
+
+- **HISTORY** under the rooms bar now shows. It has been cut off the bottom of the screen since it was added. Removed: one blank line above ROOMS, to make room for it.
+
 ## v0.11.8
 **Sun Nov 8, 2026 · 10:02 PM HST**
 

@@ -229,7 +229,7 @@ function gameScreen() {
     lab.push(c ? S(`[${k + 1}]${KIND[c.kind]}`.padEnd(9), KIND_CLASS[c.kind], String(k + 1)) : blank);
     hint.push(c ? S(preview(v, c).padEnd(9), "dim clk", String(k + 1)) : blank);
   }
-  L.push(lab, hint, [], [], []);
+  L.push(lab, hint, [], []);
   // how far through the dungeon, and what's still in the deck
   // rooms: this one, plus one for every 3 cards still in the deck (a guess: skips add rooms)
   const rooms = v.turn + Math.ceil(v.deckCount / 3);
